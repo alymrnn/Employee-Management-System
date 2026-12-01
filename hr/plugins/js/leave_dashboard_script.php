@@ -4,6 +4,7 @@
 
         const endpoint = '../process/hr/leave/laf_p.php';
         let allRecords = [];
+        let employeeSummaryRecords = [];
         let filteredRecords = [];
         let employeeRows = [];
 
@@ -16,6 +17,7 @@
             approved: '#1A7F37',
             pending: '#0969DA', // blue
             rejected: '#CF222E',
+            cancelled: '#6E7781', // grey
             warning: '#BF8700', // amber, only for the Reviewer stage / leave type chart
             track: '#EFF2F5',
             primary: '#0969DA'
@@ -31,10 +33,16 @@
         const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
         const statusGroup = value => {
             const s = String(value || '').toLowerCase();
+            if (s.includes('cancel')) return 'CANCELLED';
             if (s.includes('approved') && !s.includes('awaiting')) return 'APPROVED';
             if (s.includes('reject') || s.includes('disapproved') || s.includes('not fit')) return 'REJECTED';
             return 'PENDING';
         };
+
+        // Status of one record. Cancelled is checked on the raw leave_status first, because the
+        // endpoint's display_status has no "Cancelled" value and reports a cancelled leave as "Pending".
+        const rowStatus = row => /cancel/i.test(String(row.leave_status || '')) ? 'CANCELLED' : statusGroup(row.display_status);
+
         const dateValue = value => {
             if (!value) return null;
             const d = new Date(String(value).replace(' ', 'T'));
@@ -100,8 +108,9 @@
             $('#dashboardState').removeClass('is-error').show().html('<span class="spinner-border spinner-border-sm mr-2"></span> Loading leave analytics...');
             $('#dashboardContent').prop('hidden', true);
             $('#refreshDashboard').prop('disabled', true);
-            $.when(requestCategory('PENDING'), requestCategory('HISTORY'))
-                .done((pending, history) => {
+            $.when(requestCategory('PENDING'), requestCategory('HISTORY'), requestCategory('EMPLOYEE_SUMMARY'))
+                .done((pending, history, employeeSummary) => {
+                    employeeSummaryRecords = Array.isArray(employeeSummary) ? employeeSummary : [];
                     const combined = [...(pending || []), ...(history || [])];
                     const seen = new Set();
                     allRecords = combined.filter(row => {
@@ -151,12 +160,16 @@
 
         function renderDashboard() {
             const rows = filteredRecords;
+            // Read the active filters here as well; the values declared in
+            // applyDashboardFilters() are local to that function.
+            const department = String($('#dashboardDepartment').val() || '').trim().toLowerCase();
+            const employee = String($('#dashboardEmployee').val() || '').trim().toLowerCase();
             const counts = {
                 PENDING: 0,
                 APPROVED: 0,
                 REJECTED: 0
             };
-            rows.forEach(r => counts[statusGroup(r.display_status)]++);
+            rows.forEach(r => counts[rowStatus(r)]++);
             const totalDays = rows.reduce((sum, r) => sum + number(r.total_days), 0);
             $('#kpiTotal').text(formatNumber(rows.length));
             $('#kpiPending').text(formatNumber(counts.PENDING));
@@ -172,7 +185,15 @@
             renderWorkflow(rows);
             renderDistribution('#leaveTypeChart', countBy(rows, r => r.leave_type || 'Unspecified'), 5, [COLORS.primary, '#8250DF', COLORS.approved, COLORS.warning, '#6E7781']);
             renderDistribution('#departmentChart', countBy(rows, r => r.department || 'Unspecified'), 8, [COLORS.primary]);
-            renderEmployeeSummary(rows);
+            const employeeRowsFiltered = employeeSummaryRecords.filter(row => {
+                const filed = String(row.date_created || '').substring(0, 10);
+                if (from && (!filed || filed < from)) return false;
+                if (to && (!filed || filed > to)) return false;
+                if (department && String(row.department || '').toLowerCase() !== department) return false;
+                if (employee && ![row.name, row.emp_no].join(' ').toLowerCase().includes(employee)) return false;
+                return true;
+            });
+            renderEmployeeSummary(employeeRowsFiltered);
             renderPendingRecords(rows);
         }
 
@@ -241,7 +262,7 @@
 
         function renderWorkflow(rows) {
             const stages = ['Clinic', 'Checker', 'Reviewer', 'Approver'];
-            const counts = stages.map(stage => [stage, rows.filter(r => statusGroup(r.display_status) === 'PENDING' && stageName(r.current_stage) === stage).length]);
+            const counts = stages.map(stage => [stage, rows.filter(r => rowStatus(r) === 'PENDING' && stageName(r.current_stage) === stage).length]);
             renderBarRows('#workflowChart', counts, ['#8250DF', COLORS.primary, COLORS.warning, COLORS.approved]);
         }
 
@@ -274,12 +295,19 @@
                     pending: 0,
                     approved: 0,
                     rejected: 0,
+                    cancelled: 0,
                     days: 0
                 });
                 const item = map.get(key);
+                const status = rowStatus(r);
                 item.applications++;
-                item[statusGroup(r.display_status).toLowerCase()]++;
-                item.days += number(r.total_days);
+                item[status.toLowerCase()]++;
+
+                // Total Approved Leave Days: sum approved leave durations only.
+                // Keep fractional values such as 0.5 day; do not count applications.
+                if (status === 'APPROVED') {
+                    item.days += number(r.total_days);
+                }
             });
             employeeRows = [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
             employeePage = 1; // new data set / filters -> back to first page
@@ -338,18 +366,18 @@
             $('#employeeSummaryCount').text(`${formatNumber(total)} of ${formatNumber(employeeRows.length)} employees`);
 
             if (!total) {
-                $('#employeeSummaryBody').html('<tr><td colspan="7" class="dashboard-empty">No matching employee records.</td></tr>');
+                $('#employeeSummaryBody').html('<tr><td colspan="8" class="dashboard-empty">No matching employee records.</td></tr>');
                 renderEmployeePagination(0, 1, 0, 0);
                 return;
             }
 
-            $('#employeeSummaryBody').html(rows.slice(startIndex, endIndex).map(r => `<tr><td><span class="dashboard-employee-name">${escapeHtml(r.name)}</span><span class="dashboard-employee-no">${escapeHtml(r.emp_no)}</span></td><td>${escapeHtml(r.department)}${r.section?' / '+escapeHtml(r.section):''}</td><td class="dashboard-num">${formatNumber(r.applications)}</td><td class="dashboard-num">${formatNumber(r.pending)}</td><td class="dashboard-num">${formatNumber(r.approved)}</td><td class="dashboard-num">${formatNumber(r.rejected)}</td><td class="dashboard-num">${formatNumber(r.days)}</td></tr>`).join(''));
+            $('#employeeSummaryBody').html(rows.slice(startIndex, endIndex).map(r => `<tr><td><span class="dashboard-employee-name">${escapeHtml(r.name)}</span><span class="dashboard-employee-no">${escapeHtml(r.emp_no)}</span></td><td>${escapeHtml(r.department)}${r.section?' / '+escapeHtml(r.section):''}</td><td class="dashboard-num">${formatNumber(r.applications)}</td><td class="dashboard-num">${formatNumber(r.pending)}</td><td class="dashboard-num">${formatNumber(r.approved)}</td><td class="dashboard-num">${formatNumber(r.rejected)}</td><td class="dashboard-num">${formatNumber(r.cancelled)}</td><td class="dashboard-num">${formatNumber(r.days)}</td></tr>`).join(''));
 
             renderEmployeePagination(total, totalPages, startIndex, endIndex);
         }
 
         function renderPendingRecords(rows) {
-            const pending = rows.filter(r => statusGroup(r.display_status) === 'PENDING').sort((a, b) => String(a.date_created || '').localeCompare(String(b.date_created || '')));
+            const pending = rows.filter(r => rowStatus(r) === 'PENDING').sort((a, b) => String(a.date_created || '').localeCompare(String(b.date_created || '')));
             $('#pendingRecordsCount').text(`${formatNumber(pending.length)} records`);
             if (!pending.length) {
                 $('#pendingRecordsBody').html('<tr><td colspan="6" class="dashboard-empty">No pending applications for the selected filters.</td></tr>');

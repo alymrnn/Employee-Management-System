@@ -184,12 +184,13 @@
                                                 <th>Pending</th>
                                                 <th>Approved</th>
                                                 <th>Rejected</th>
-                                                <th>Total Leave Days</th>
+                                                <th>Cancelled</th>
+                                                <th>Total Approved Leave Days</th>
                                             </tr>
                                         </thead>
                                         <tbody id="employeeSummaryBody">
                                             <tr>
-                                                <td colspan="7" class="dashboard-empty">No employee data available.</td>
+                                                <td colspan="8" class="dashboard-empty">No employee data available.</td>
                                             </tr>
                                         </tbody>
                                     </table>

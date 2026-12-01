@@ -28,7 +28,7 @@ try {
 	}
 
 	$category = strtoupper(trim($_POST['category'] ?? 'PENDING'));
-	if (!in_array($category, ['PENDING', 'HISTORY'], true)) $category = 'PENDING';
+	if (!in_array($category, ['PENDING', 'HISTORY', 'EMPLOYEE_SUMMARY'], true)) $category = 'PENDING';
 
 	/*
      * One approval-status row is selected per leave_id. If the table contains
@@ -89,6 +89,7 @@ try {
 				s.approved_by_remarks,
 				s.approved_by_date,
 				CASE
+					WHEN LOWER(LTRIM(RTRIM(ISNULL(f.leave_status, '')))) = 'cancelled' THEN 'Cancelled'
 					WHEN LOWER(LTRIM(RTRIM(ISNULL(f.leave_status, '')))) IN ('not fit to work', 'not fit') THEN 'Not Fit to Work'
 					WHEN LOWER(LTRIM(RTRIM(ISNULL(f.leave_status, '')))) IN ('rejected', 'disapproved') THEN 'Rejected'
 					WHEN LOWER(LTRIM(RTRIM(ISNULL(s.ftw_by_status, '')))) IN ('not fit to work', 'not fit') THEN 'Not Fit to Work'
@@ -143,6 +144,8 @@ try {
 				(:category_pending = 'PENDING' AND record_category_status = 'Pending')
 				OR
 				(:category_history = 'HISTORY' AND record_category_status IN ('Approved', 'Rejected', 'Not Fit to Work'))
+				OR
+				(:category_summary = 'EMPLOYEE_SUMMARY')
 			)
 		ORDER BY date_created DESC, id DESC
 	";
@@ -150,6 +153,7 @@ try {
 	$stmt = $conn->prepare($sql);
 	$stmt->bindValue(':category_pending', $category, PDO::PARAM_STR);
 	$stmt->bindValue(':category_history', $category, PDO::PARAM_STR);
+	$stmt->bindValue(':category_summary', $category, PDO::PARAM_STR);
 	$stmt->execute();
 	$records = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -158,6 +162,7 @@ try {
             SELECT
                 f.leave_id,
                 CASE
+                    WHEN LOWER(LTRIM(RTRIM(ISNULL(f.leave_status, '')))) = 'cancelled' THEN 'Cancelled'
                     WHEN LOWER(LTRIM(RTRIM(ISNULL(f.leave_status, '')))) IN ('not fit to work', 'not fit')
                          OR LOWER(LTRIM(RTRIM(ISNULL(s.ftw_by_status, '')))) IN ('not fit to work', 'not fit') THEN 'Not Fit to Work'
                     WHEN LOWER(LTRIM(RTRIM(ISNULL(f.leave_status, '')))) IN ('rejected', 'disapproved')
