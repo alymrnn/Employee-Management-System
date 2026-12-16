@@ -71,7 +71,7 @@
         background: var(--falp-surface);
         border: 1px solid var(--falp-border);
         border-radius: var(--falp-radius-lg);
-        overflow: hidden;
+        /* no overflow:hidden here, it would stop the filter bar from sticking */
         box-shadow: var(--falp-shadow-surface);
     }
 
@@ -164,6 +164,22 @@
         background: var(--falp-bg);
         border-top: 1px solid var(--falp-divider);
         border-bottom: 1px solid var(--falp-border-muted);
+    }
+
+    /* Freeze the filter row while scrolling (tablet / desktop) */
+    @media (min-width: 701px) {
+        .dashboard-filterbar {
+            position: sticky;
+            top: var(--falp-sticky-top, 0px);
+            z-index: 1020;
+            /* below the navbar and sidebar */
+            /* box-shadow: 0 4px 8px rgba(36, 41, 47, .08); */
+        }
+
+        /* A wrapper with overflow hidden also blocks sticky; clip looks the same */
+        .wrapper {
+            overflow: clip !important;
+        }
     }
 
     .dashboard-filter-title {
@@ -549,6 +565,87 @@
 
     .dashboard-department-chart {
         padding: var(--falp-space-1) 0;
+    }
+
+    /* ---------- Department status drill-down ---------- */
+    .dept-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--falp-space-1) var(--falp-space-3);
+        font-size: 12px;
+        color: var(--falp-text-2);
+    }
+
+    .dept-legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--falp-space-1);
+    }
+
+    .dept-hint,
+    .dept-detail-note {
+        font-size: 12px;
+        color: var(--falp-text-muted);
+    }
+
+    .dept-toggle {
+        width: 100%;
+        padding: var(--falp-space-1) 0;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+        grid-template-columns: 12px minmax(70px, 1fr) minmax(80px, 2fr) 35px;
+    }
+
+    .dept-toggle:hover {
+        background: var(--falp-bg);
+    }
+
+    .dept-toggle:focus-visible,
+    .dept-action:focus-visible {
+        outline: 2px solid var(--falp-accent);
+        outline-offset: 1px;
+    }
+
+    .dept-toggle i {
+        font-size: 10px;
+        color: var(--falp-text-muted);
+    }
+
+    .dept-stack {
+        display: flex;
+        height: 100%;
+    }
+
+    .dept-detail {
+        margin: var(--falp-space-1) 0 0 22px;
+        padding: var(--falp-space-2) var(--falp-space-3);
+        border: 1px solid var(--falp-border-muted);
+        border-radius: var(--falp-radius-sm);
+        background: var(--falp-bg);
+    }
+
+    .dept-detail .status-legend-item {
+        padding: 2px 0;
+    }
+
+    .dept-detail-title {
+        margin: var(--falp-space-2) 0 var(--falp-space-1);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--falp-text);
+    }
+
+    .dept-action {
+        border: 0;
+        background: transparent;
+        padding: 0;
+        margin-top: var(--falp-space-2);
+        color: var(--falp-primary);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
     }
 
     /* ---------- Employee summary table ---------- */

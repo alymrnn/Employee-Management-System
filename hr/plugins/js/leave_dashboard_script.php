@@ -12,6 +12,11 @@
         let employeePage = 1;
         let employeePageSize = 10;
 
+        // Department drill-down state (kept while filters change)
+        const openDepartments = new Set();
+        let showAllDepartments = false;
+        const DEPARTMENT_LIMIT = 8;
+
         // FALP Nexus status colors: Approved = Success, Pending = Warning, Rejected = Danger
         const COLORS = {
             approved: '#1A7F37',
@@ -151,7 +156,7 @@
                 const filed = String(row.date_created || '').substring(0, 10);
                 if (from && (!filed || filed < from)) return false;
                 if (to && (!filed || filed > to)) return false;
-                if (department && String(row.department || '').toLowerCase() !== department) return false;
+                if (department && String(row.department || '').trim().toLowerCase() !== department) return false;
                 if (employee && ![row.name, row.emp_no].join(' ').toLowerCase().includes(employee)) return false;
                 return true;
             });
@@ -184,12 +189,12 @@
             renderMonthlyTrend(rows);
             renderWorkflow(rows);
             renderDistribution('#leaveTypeChart', countBy(rows, r => r.leave_type || 'Unspecified'), 5, [COLORS.primary, '#8250DF', COLORS.approved, COLORS.warning, '#6E7781']);
-            renderDistribution('#departmentChart', countBy(rows, r => r.department || 'Unspecified'), 8, [COLORS.primary]);
+            renderDepartmentChart(rows);
             const employeeRowsFiltered = employeeSummaryRecords.filter(row => {
                 const filed = String(row.date_created || '').substring(0, 10);
                 if (from && (!filed || filed < from)) return false;
                 if (to && (!filed || filed > to)) return false;
-                if (department && String(row.department || '').toLowerCase() !== department) return false;
+                if (department && String(row.department || '').trim().toLowerCase() !== department) return false;
                 if (employee && ![row.name, row.emp_no].join(' ').toLowerCase().includes(employee)) return false;
                 return true;
             });
@@ -277,6 +282,94 @@
             }
             const max = Math.max(1, ...items.map(x => x[1]));
             $(selector).html(items.map(([label, value], i) => `<div class="dashboard-bar-row"><div class="dashboard-bar-label" title="${escapeHtml(label)}">${escapeHtml(label)}</div><div class="dashboard-bar-track"><div class="dashboard-bar-fill" style="width:${value/max*100}%;background:${palette[i%palette.length]}"></div></div><div class="dashboard-bar-value">${formatNumber(value)}</div></div>`).join(''));
+        }
+
+        /* =====================================================
+           DEPARTMENT ANALYTICS (status drill-down)
+        ===================================================== */
+        const DEPARTMENT_STATUSES = [
+            ['APPROVED', 'Approved', COLORS.approved],
+            ['PENDING', 'Pending', COLORS.pending],
+            ['REJECTED', 'Rejected', COLORS.rejected],
+            ['CANCELLED', 'Cancelled', COLORS.cancelled]
+        ];
+
+        function summarizeDepartments(rows) {
+            const map = new Map();
+            rows.forEach(r => {
+                const name = String(r.department || '').trim() || 'Unspecified';
+                if (!map.has(name)) map.set(name, {
+                    name,
+                    total: 0,
+                    APPROVED: 0,
+                    PENDING: 0,
+                    REJECTED: 0,
+                    CANCELLED: 0,
+                    approvedDays: 0,
+                    stages: {
+                        Clinic: 0,
+                        Checker: 0,
+                        Reviewer: 0,
+                        Approver: 0
+                    }
+                });
+                const item = map.get(name);
+                const status = rowStatus(r);
+                item.total++;
+                item[status]++;
+                if (status === 'APPROVED') item.approvedDays += number(r.total_days);
+                if (status === 'PENDING') {
+                    const stage = stageName(r.current_stage);
+                    if (stage in item.stages) item.stages[stage]++;
+                }
+            });
+            return [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+        }
+
+        const detailLine = (label, value, color) => `<div class="status-legend-item">${color ? `<span class="legend-dot" style="background:${color}"></span>` : ''}${label}<strong>${value}</strong></div>`;
+
+        function departmentDetail(d) {
+            const statuses = DEPARTMENT_STATUSES.map(([key, label, color]) =>
+                detailLine(label, `${formatNumber(d[key])} (${Math.round(d[key] / d.total * 100)}%)`, color)).join('');
+            const stages = d.PENDING ?
+                '<div class="dept-detail-title">Pending waiting at</div>' + Object.entries(d.stages).map(([stage, value]) => detailLine(stage, formatNumber(value))).join('') :
+                '';
+            const action = d.name !== 'Unspecified' && $('#dashboardDepartment').val() !== d.name ?
+                `<button type="button" class="dept-action" data-department="${escapeHtml(d.name)}">Filter dashboard to this department</button>` :
+                '';
+            return `<div class="dept-detail">${statuses}<div class="dept-detail-title">Approved leave days: ${formatNumber(d.approvedDays)}</div>${stages}${action}</div>`;
+        }
+
+        function renderDepartmentChart(rows) {
+            const departments = summarizeDepartments(rows);
+            if (!departments.length) {
+                $('#departmentChart').html('<div class="dashboard-empty">No data available.</div>');
+                return;
+            }
+            const max = Math.max(1, ...departments.map(d => d.total));
+            const visible = showAllDepartments ? departments : departments.slice(0, DEPARTMENT_LIMIT);
+            const legend = DEPARTMENT_STATUSES.map(([, label, color]) => `<span><i class="legend-dot" style="background:${color}"></i>${label}</span>`).join('');
+
+            const list = visible.map(d => {
+                const open = openDepartments.has(d.name);
+                const tip = DEPARTMENT_STATUSES.map(([key, label]) => `${label}: ${d[key]}`).join(', ');
+                const segments = DEPARTMENT_STATUSES.map(([key, , color]) => `<div style="width:${d[key] / d.total * 100}%;background:${color}"></div>`).join('');
+                return `<div><button type="button" class="dashboard-bar-row dept-toggle" data-department="${escapeHtml(d.name)}" aria-expanded="${open}" title="${escapeHtml(d.name + ' | ' + tip)}"><i class="fas fa-chevron-${open ? 'down' : 'right'}" aria-hidden="true"></i><span class="dashboard-bar-label">${escapeHtml(d.name)}</span><span class="dashboard-bar-track"><span class="dept-stack" style="width:${d.total / max * 100}%">${segments}</span></span><span class="dashboard-bar-value">${formatNumber(d.total)}</span></button>${open ? departmentDetail(d) : ''}</div>`;
+            }).join('');
+
+            const more = departments.length > DEPARTMENT_LIMIT ?
+                `<button type="button" class="dept-action" id="toggleAllDepartments">${showAllDepartments ? 'Show top ' + DEPARTMENT_LIMIT + ' only' : 'Show all ' + departments.length + ' departments'}</button>` :
+                '';
+
+            $('#departmentChart').html(`<div class="dept-legend">${legend}</div><div class="dept-hint">Click a department to see its breakdown.</div>${list}${more}`);
+        }
+
+        // Pin the filter bar just below the navbar when the navbar is fixed
+        function updateStickyOffset() {
+            const header = document.querySelector('.main-header');
+            const position = header ? getComputedStyle(header).position : '';
+            const offset = position === 'fixed' || position === 'sticky' ? header.offsetHeight : 0;
+            document.documentElement.style.setProperty('--falp-sticky-top', offset + 'px');
         }
 
         /* =====================================================
@@ -428,7 +521,26 @@
             renderEmployeeTable();
         });
 
+        // Department drill-down
+        $('#departmentChart').on('click', '.dept-toggle', function() {
+            const name = String($(this).attr('data-department'));
+            if (!openDepartments.delete(name)) openDepartments.add(name);
+            renderDepartmentChart(filteredRecords);
+            $('#departmentChart .dept-toggle').filter((_, el) => el.getAttribute('data-department') === name).trigger('focus');
+        });
+        $('#departmentChart').on('click', '.dept-action[data-department]', function() {
+            $('#dashboardDepartment').val($(this).attr('data-department'));
+            applyDashboardFilters();
+        });
+        $('#departmentChart').on('click', '#toggleAllDepartments', function() {
+            showAllDepartments = !showAllDepartments;
+            renderDepartmentChart(filteredRecords);
+        });
+
+        $(window).on('resize', updateStickyOffset);
+
         $(function() {
+            updateStickyOffset();
             setCurrentMonthRange();
             loadDashboard();
         });
