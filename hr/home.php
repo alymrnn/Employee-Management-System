@@ -99,6 +99,7 @@
               <th>Department / Section</th>
               <th>Line No.</th>
               <th>Leave Type</th>
+              <th>Leave Code</th>
               <th>Leave Schedule</th>
               <th>Days</th>
               <th>Current Stage</th>

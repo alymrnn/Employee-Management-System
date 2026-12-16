@@ -1173,4 +1173,17 @@
     body.modal-open {
         overflow: hidden !important;
     }
+
+    .leave-code-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 7px;
+        border: 1px solid #d0d7de;
+        border-radius: 5px;
+        background: #f6f8fa;
+        color: #656d76;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
 </style>

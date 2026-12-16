@@ -136,8 +136,16 @@
             filteredRecords = allRecords.filter(row => {
                 const filed = row.date_created ? String(row.date_created).substring(0, 10) : '';
                 const searchable = [
-                    row.name, row.emp_no, row.department, row.section, row.line_no,
-                    row.leave_type, row.leave_reason, row.leave_status, row.current_stage
+                    row.name,
+                    row.emp_no,
+                    row.department,
+                    row.section,
+                    row.line_no,
+                    row.leave_type,
+                    row.leave_code,
+                    row.leave_reason,
+                    row.leave_status,
+                    row.current_stage
                 ].join(' ').toLowerCase();
                 const employeeValue = [row.name, row.emp_no].join(' ').toLowerCase();
                 const departmentValue = [row.department, row.section].join(' ').toLowerCase();
@@ -312,20 +320,36 @@
                 $('#leaveRecordsBody').html(`<tr><td colspan="11" class="table-state">No ${activeTab.toLowerCase()} leave records match your filters.</td></tr>`);
             } else {
                 $('#leaveRecordsBody').html(rows.map((row, index) => `
-                <tr>
-                    <td class="text-muted">${start + index + 1}</td>
-                    <td>${escapeHtml(formatDate(row.date_created))}</td>
-                    <td><div class="employee-name">${escapeHtml(row.name || '—')}</div><div class="employee-sub">${escapeHtml(row.emp_no || '')}</div></td>
-                    <td><div>${escapeHtml(row.department || '—')}</div><div class="employee-sub">${escapeHtml(row.section || '')}</div></td>
-                    <td>${escapeHtml(row.line_no)}</td>
-                    <td>${escapeHtml(row.leave_type || '—')}</td>
-                    <td>${escapeHtml(formatDateRange(row))}</td>
-                    <td>${escapeHtml(row.total_days ?? '—')} ${escapeHtml(row.day_unit || '')}</td>
-                    <td>${renderStage(row.current_stage)}</td>
-                    <td>${renderStatus(row.display_status)}</td>
-                    <td><button type="button" class="btn btn-sm nexus-view-btn" data-record-index="${start + index}"><i class="far fa-eye"></i> View</button></td>
-                </tr>
-            `).join(''));
+                    <tr>
+                        <td class="text-muted">${start + index + 1}</td>
+                        <td>${escapeHtml(formatDate(row.date_created))}</td>
+                        <td>
+                            <div class="employee-name">${escapeHtml(row.name || '—')}</div>
+                            <div class="employee-sub">${escapeHtml(row.emp_no || '')}</div>
+                        </td>
+                        <td>
+                            <div>${escapeHtml(row.department || '—')}</div>
+                            <div class="employee-sub">${escapeHtml(row.section || '')}</div>
+                        </td>
+                        <td>${escapeHtml(row.line_no || '—')}</td>
+                        <td>${escapeHtml(row.leave_type || '—')}</td>
+                        <td>
+                            <span class="leave-code-badge">
+                                ${escapeHtml(row.leave_code || '—')}
+                            </span>
+                        </td>
+                        <td>${escapeHtml(formatDateRange(row))}</td>
+                        <td>${escapeHtml(row.total_days ?? '—')} ${escapeHtml(row.day_unit || '')}</td>
+                        <td>${renderStage(row.current_stage)}</td>
+                        <td>${renderStatus(row.display_status)}</td>
+                        <td>
+                            <button type="button" class="btn btn-sm nexus-view-btn"
+                                data-record-index="${start + index}">
+                                <i class="far fa-eye"></i> View
+                            </button>
+                        </td>
+                    </tr>
+                `).join(''));
             }
 
             renderPagination(pageCount);

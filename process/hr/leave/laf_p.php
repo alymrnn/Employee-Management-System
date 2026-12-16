@@ -49,6 +49,7 @@ try {
 				f.address,
 				f.contact_no,
 				f.leave_type,
+				lt.leave_code,
 				f.leave_reason,
 				f.leave_illness,
 				f.reason_written,
@@ -136,6 +137,9 @@ try {
 			) s
 			LEFT JOIN [emp_mgt_db].[dbo].[m_employees] e
 				ON e.emp_no = f.emp_no
+			LEFT JOIN [emp_mgt_db].[dbo].[m_leave_type] lt
+				ON UPPER(LTRIM(RTRIM(lt.leave_type))) =
+				UPPER(LTRIM(RTRIM(f.leave_type)))
 		)
 		SELECT *
 		FROM LeaveRecords
