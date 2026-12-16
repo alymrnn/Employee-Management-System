@@ -3,7 +3,7 @@
         display: flex;
         flex-direction: column;
         gap: 14px;
-        padding: 18px 26px 14px;
+        padding: 12px 26px;
     }
 
     .leave-records-toolbar-main {
@@ -560,6 +560,23 @@
         border-left: 0;
     }
 
+    /* Wider Action column only while the Cancel button is shown (History tab, APPROVED filter) */
+    .leave-records-table.has-cancel-action th:nth-last-child(2),
+    .leave-records-table.has-cancel-action td:nth-last-child(2) {
+        right: 180px;
+    }
+
+    .leave-records-table.has-cancel-action th:last-child,
+    .leave-records-table.has-cancel-action td:last-child {
+        width: 180px;
+        min-width: 180px;
+        max-width: 180px;
+    }
+
+    .leave-records-table.has-cancel-action col:last-child {
+        width: 180px !important;
+    }
+
     .leave-records-table thead th:nth-last-child(-n + 2) {
         z-index: 6;
         background: #f6f8fa;
@@ -662,6 +679,28 @@
 
 
     .nexus-view-btn i {
+        margin-right: 3px;
+    }
+
+    .nexus-cancel-btn {
+        margin-left: 4px;
+        padding: 3px 8px;
+        border: 1px solid #cf222e;
+        border-radius: 5px;
+        background: transparent;
+        color: #cf222e;
+        font-size: 12px;
+        font-weight: normal;
+    }
+
+    .nexus-cancel-btn:hover,
+    .nexus-cancel-btn:focus {
+        background: #fff1f0;
+        border-color: #a40e26;
+        color: #a40e26;
+    }
+
+    .nexus-cancel-btn i {
         margin-right: 3px;
     }
 

@@ -66,14 +66,22 @@
 
         const statusGroup = value => {
             const status = String(value || '').toLowerCase();
+            if (status.includes('cancel')) return 'CANCELLED';
             if (status.includes('approved') && !status.includes('awaiting')) return 'APPROVED';
             if (status.includes('reject') || status.includes('disapproved') || status.includes('not fit')) return 'REJECTED';
             if (status.includes('pending') || status.includes('awaiting')) return 'PENDING';
             return 'PENDING';
         };
 
+        // Widen the Action column only when the Cancel button is shown
+        function updateActionColumn() {
+            const wide = activeTab === 'HISTORY' && historyStatusFilter === 'APPROVED';
+            $('.leave-records-table').toggleClass('has-cancel-action', wide);
+        }
+
         function loadRecords() {
             const version = ++requestVersion;
+            updateActionColumn();
             $('#leaveRecordsBody').html(`<tr><td colspan="${TABLE_COLUMNS}" class="table-state"><span class="spinner-border spinner-border-sm mr-2"></span>Loading records...</td></tr>`);
             $('#recordResultCount').text('Loading records...');
 
@@ -232,7 +240,10 @@
                 ['Approver', row => row.approved_by_name],
                 ['Approver Status', row => row.approved_by_status],
                 ['Approver Remarks', row => row.approved_by_remarks],
-                ['Additional Remarks', row => row.remarks]
+                ['Additional Remarks', row => row.remarks],
+                ['Cancelled By', row => row.cancelled_by_name],
+                ['Cancelled Date', row => row.cancelled_date],
+                ['Cancellation Reason', row => row.cancel_reason]
             ];
 
             const csvRows = [
@@ -317,6 +328,7 @@
         }
 
         function renderTable() {
+            updateActionColumn();
             const pageSize = Number($('#recordPageSize').val()) || 25;
             const total = filteredRecords.length;
             const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -357,6 +369,11 @@
                                 data-record-index="${start + index}">
                                 <i class="far fa-eye"></i> View
                             </button>
+                            ${canCancelRecord(row) ? `
+                            <button type="button" class="btn btn-sm nexus-cancel-btn"
+                                data-cancel-index="${start + index}">
+                                <i class="fas fa-ban"></i> Cancel
+                            </button>` : ''}
                         </td>
                     </tr>
                 `).join(''));
@@ -429,6 +446,139 @@
                     </div>`).join('')}
                 </div>
             </section>`;
+        }
+
+        // Cancel is only offered on approved records while the History tab is filtered to APPROVED.
+        function canCancelRecord(row) {
+            return activeTab === 'HISTORY' &&
+                historyStatusFilter === 'APPROVED' &&
+                statusGroup(row.display_status) === 'APPROVED';
+        }
+
+        function requestCancel(row, reason, cancelEmpNo) {
+            return $.ajax({
+                url: endpoint,
+                type: 'POST',
+                dataType: 'json',
+                cache: false,
+                data: {
+                    method: 'cancel_leave',
+                    leave_id: row.leave_id,
+                    reason: reason,
+                    cancel_emp_no: cancelEmpNo
+                }
+            });
+        }
+
+        function cancelErrorMessage(xhr) {
+            return xhr && xhr.responseJSON && xhr.responseJSON.message ?
+                xhr.responseJSON.message :
+                'Unable to cancel this leave application. Please try again.';
+        }
+
+        function cancelLeaveRecord(row) {
+            const summary = `${row.name || 'Employee'} — ${row.leave_type || 'Leave'} (${formatDateRange(row)})`;
+
+            // Fallback when SweetAlert is not loaded on the page
+            if (!window.Swal) {
+                if (!window.confirm('Cancel this approved leave?\n\n' + summary)) return;
+                const reason = (window.prompt('Reason for cancellation (required):') || '').trim();
+                if (!reason) {
+                    window.alert('A cancellation reason is required.');
+                    return;
+                }
+                const empNo = (window.prompt('Enter your employee number to confirm:') || '').trim();
+                if (!empNo) {
+                    window.alert('Your employee number is required.');
+                    return;
+                }
+                requestCancel(row, reason, empNo)
+                    .done(res => {
+                        if (res && res.success === true) {
+                            window.alert('The leave application has been cancelled.');
+                            loadRecords();
+                        } else {
+                            window.alert(res && res.message ? res.message : 'Unable to cancel this leave application.');
+                        }
+                    })
+                    .fail(xhr => window.alert(cancelErrorMessage(xhr)));
+                return;
+            }
+
+            Swal.fire({
+                icon: 'warning',
+                title: 'Cancel this approved leave?',
+                html: `<div style="text-align:left;font-size:13px;line-height:1.5">
+                        <div style="margin-bottom:8px"><strong>${escapeHtml(summary)}</strong></div>
+                        <div>This will change the leave from <strong>Approved</strong> to <strong>Cancelled</strong>. Please enter the reason below.</div>
+                    </div>`,
+                input: 'textarea',
+                inputPlaceholder: 'Reason for cancellation (required)',
+                inputAttributes: {
+                    maxlength: 500,
+                    'aria-label': 'Reason for cancellation'
+                },
+                inputValidator: value => (!value || !value.trim()) ? 'Please enter a reason for the cancellation.' : undefined,
+                showCancelButton: true,
+                confirmButtonText: 'Yes, cancel leave',
+                cancelButtonText: 'Keep leave',
+                confirmButtonColor: '#cf222e',
+                focusCancel: true,
+            }).then(result => {
+                if (result && result.value) confirmCancelWithEmpNo(row, String(result.value).trim());
+            });
+        }
+
+        // Second layer: ask who is cancelling. The server checks the number against the
+        // employee masterlist and saves that employee's number and name.
+        function confirmCancelWithEmpNo(row, reason) {
+            Swal.fire({
+                icon: 'question',
+                title: 'Enter your employee number',
+                html: `<div style="text-align:left;font-size:13px;line-height:1.5">
+                        This will be recorded as the person who cancelled the leave.
+                    </div>`,
+                input: 'text',
+                inputPlaceholder: 'Employee No.',
+                inputAttributes: {
+                    maxlength: 50,
+                    autocomplete: 'off',
+                    'aria-label': 'Employee number'
+                },
+                inputValidator: value => (!value || !value.trim()) ? 'Please enter your employee number.' : undefined,
+                showCancelButton: true,
+                confirmButtonText: 'Confirm cancellation',
+                cancelButtonText: 'Close',
+                confirmButtonColor: '#cf222e',
+                showLoaderOnConfirm: true,
+                allowOutsideClick: () => !Swal.isLoading(),
+                preConfirm: empNo => new Promise(resolve => {
+                    requestCancel(row, reason, empNo.trim())
+                        .done(res => {
+                            if (res && res.success === true) {
+                                resolve(res);
+                            } else {
+                                Swal.showValidationMessage(res && res.message ? res.message : 'Unable to cancel this leave application.');
+                                resolve(false);
+                            }
+                        })
+                        .fail(xhr => {
+                            Swal.showValidationMessage(cancelErrorMessage(xhr));
+                            resolve(false);
+                        });
+                })
+            }).then(result => {
+                if (result && result.value) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Leave cancelled',
+                        text: 'The approved leave application has been cancelled.',
+                        timer: 2200,
+                        showConfirmButton: false
+                    });
+                    loadRecords();
+                }
+            });
         }
 
         function showDetails(row) {
@@ -580,7 +730,17 @@
             }, {
                 label: 'File Type',
                 value: row.file_type
-            }]);
+            }, ...(statusGroup(row.display_status) === 'CANCELLED' ? [{
+                label: 'Cancelled By',
+                value: row.cancelled_by_name
+            }, {
+                label: 'Cancelled Date',
+                value: row.cancelled_date ? formatDate(row.cancelled_date) : ''
+            }, {
+                label: 'Cancellation Reason',
+                value: row.cancel_reason,
+                full: true
+            }] : [])]);
             const attachment = `<section class="record-detail-section record-attachment-section">
                 <div class="record-detail-heading">
                     <span class="record-detail-icon"><i class="fas fa-paperclip"></i></span>
@@ -652,6 +812,11 @@
             const index = Number($(this).data('record-index'));
             const row = filteredRecords[index];
             if (row) showDetails(row);
+        });
+        $('#leaveRecordsBody').on('click', '[data-cancel-index]', function() {
+            const index = Number($(this).data('cancel-index'));
+            const row = filteredRecords[index];
+            if (row && canCancelRecord(row)) cancelLeaveRecord(row);
         });
 
         $(function() {

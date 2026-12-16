@@ -3,8 +3,8 @@
 <?php include 'plugins/css/home_css.php'; ?>
 
 <div class="content-wrapper leave-records-page">
-  <section class="content">
-    <div class="container-fluid">
+  <!-- <section class="content">
+    <div class="container-fluid"> -->
       <div class="leave-records-heading">
         <div>
           <div class="leave-records-eyebrow">FALP EMPLOYEE PORTAL</div>
@@ -98,6 +98,7 @@
           <button type="button" class="history-status-btn active" data-history-status="ALL" aria-pressed="true">ALL</button>
           <button type="button" class="history-status-btn" data-history-status="APPROVED" aria-pressed="false">APPROVED</button>
           <button type="button" class="history-status-btn" data-history-status="REJECTED" aria-pressed="false">REJECTED</button>
+          <button type="button" class="history-status-btn" data-history-status="CANCELLED" aria-pressed="false">CANCELLED</button>
         </div>
       </div>
 
@@ -175,6 +176,7 @@
                   <option value="Approved">Approved</option>
                   <option value="Rejected">Rejected</option>
                   <option value="Not Fit to Work">Not Fit to Work</option>
+                  <option value="Cancelled">Cancelled</option>
                 </select>
               </th>
               <th>
@@ -183,6 +185,7 @@
                   <option value="PENDING">Pending</option>
                   <option value="APPROVED">Approved</option>
                   <option value="REJECTED">Rejected</option>
+                  <option value="CANCELLED">Cancelled</option>
                 </select>
               </th>
               <th></th> <!-- Action -->
@@ -209,8 +212,8 @@
         </div>
         <div id="recordPagination" class="records-pagination"></div>
       </div>
-    </div>
-  </section>
+    <!-- </div>
+  </section> -->
 </div>
 
 <div class="modal fade" id="leaveRecordDetailsModal" tabindex="-1" role="dialog" aria-labelledby="leaveRecordDetailsTitle" aria-hidden="true">
