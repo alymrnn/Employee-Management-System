@@ -48,18 +48,35 @@
             <button class="" type="button" id="clearRecordSearch" aria-label="Clear search" hidden>&times;</button>
           </div>
 
+          <!-- Period filters (based on Date Filed), beside the search box -->
+          <div class="record-period">
+            <div class="filter-field month-field">
+              <label for="recordMonth">Month (Date Filed)</label>
+              <input type="month" id="recordMonth" class="form-control">
+            </div>
+
+            <div class="filter-field cutoff-field">
+              <label id="recordCutoffLabel">Cut-off (Date Filed)</label>
+              <div class="cutoff-filters" id="recordCutoff" role="group" aria-labelledby="recordCutoffLabel">
+                <button type="button" class="history-status-btn cutoff-btn active" data-cutoff="ALL" aria-pressed="true">ALL</button>
+                <button type="button" class="history-status-btn cutoff-btn" data-cutoff="1" aria-pressed="false">1–15</button>
+                <button type="button" class="history-status-btn cutoff-btn" data-cutoff="2" aria-pressed="false">16–31</button>
+              </div>
+            </div>
+          </div>
+
           <div class="leave-records-filters">
-            <div class="filter-field">
+            <div class="filter-field d-none">
               <label for="recordDateFrom">Date Filed From</label>
               <input type="date" id="recordDateFrom" class="form-control">
             </div>
 
-            <div class="filter-field">
+            <div class="filter-field d-none">
               <label for="recordDateTo">Date Filed To</label>
               <input type="date" id="recordDateTo" class="form-control">
             </div>
 
-            <button type="button" class="btn nexus-filter-btn" id="applyRecordFilters">
+            <button type="button" class="btn nexus-filter-btn d-none" id="applyRecordFilters">
               <i class="fas fa-filter"></i> Apply
             </button>
 
@@ -71,6 +88,7 @@
               <i class="fas fa-file-csv"></i> Export CSV
             </button>
           </div>
+
         </div>
 
         <div
@@ -91,6 +109,20 @@
 
       <div class="nexus-table-container leave-records-table-wrap">
         <table class="table nexus-table leave-records-table mb-0">
+          <colgroup>
+            <col style="width: 45px;">
+            <col style="width: 115px;">
+            <col style="width: 175px;">
+            <col style="width: 165px;">
+            <col style="width: 90px;">
+            <col style="width: 155px;">
+            <col style="width: 85px;">
+            <col style="width: 175px;">
+            <col style="width: 65px;">
+            <col style="width: 155px;">
+            <col style="width: 120px;">
+            <col style="width: 100px;">
+          </colgroup>
           <thead>
             <tr>
               <th>#</th>
@@ -106,8 +138,9 @@
               <th>Overall Status</th>
               <th>Action</th>
             </tr>
+            <!-- Filter row: must have exactly 12 cells to line up with the 12 columns above -->
             <tr class="record-filter-row">
-              <th></th>
+              <th></th> <!-- # -->
               <th><input type="date" class="record-header-filter" id="headerDateFiled" aria-label="Filter by date filed" title="Filter by date filed"></th>
               <th><input type="search" class="record-header-filter" id="headerEmployee" placeholder="Employee" aria-label="Filter by employee"></th>
               <th><input type="search" class="record-header-filter" id="headerDepartment" placeholder="Department / Section" aria-label="Filter by department or section"></th>
@@ -115,7 +148,7 @@
               <th>
                 <select class="record-header-filter" id="headerLeaveType" aria-label="Filter by leave type">
                   <option value="">All leave type</option>
-                  <option value="BEREAVEMENT lEAVE">Bereavement Leave</option>
+                  <option value="BEREAVEMENT LEAVE">Bereavement Leave</option>
                   <option value="COMPENSATORY OFF/LEAVE">Compensatory Off/Leave</option>
                   <option value="EMERGENCY LEAVE">Emergency Leave</option>
                   <option value="MATERNITY LEAVE">Maternity Leave</option>
@@ -129,8 +162,9 @@
                   <option value="BIRTHDAY LEAVE">Birthday Leave</option>
                 </select>
               </th>
-              <th></th>
-              <th></th>
+              <th></th> <!-- Leave Code -->
+              <th></th> <!-- Leave Schedule -->
+              <th></th> <!-- Days -->
               <th>
                 <select class="record-header-filter" id="headerCurrentStage" aria-label="Filter by current stage">
                   <option value="">All stages</option>
@@ -151,12 +185,12 @@
                   <option value="REJECTED">Rejected</option>
                 </select>
               </th>
-              <th></th>
+              <th></th> <!-- Action -->
             </tr>
           </thead>
           <tbody id="leaveRecordsBody">
             <tr>
-              <td colspan="11" class="table-state">Loading leave records...</td>
+              <td colspan="12" class="table-state">Loading leave records...</td>
             </tr>
           </tbody>
         </table>

@@ -52,6 +52,48 @@
         white-space: nowrap;
     }
 
+    /* Period filters (month + cut-off): pinned to the right-most side of the toolbar */
+    .leave-records-toolbar-main .record-period {
+        display: flex;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .record-period .filter-field {
+        min-width: 0;
+    }
+
+    .record-period .filter-field label {
+        display: block;
+        margin-bottom: 5px;
+        color: #656d76;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .record-period .month-field .form-control {
+        min-width: 150px;
+        height: 36px;
+        font-size: 12px;
+    }
+
+    /* Cut-off segmented buttons (same look as the history status buttons) */
+    .cutoff-filters {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 4px;
+        border: 1px solid #e1e4e8;
+        border-radius: 9px;
+        background: #f6f8fa;
+    }
+
+    .cutoff-filters .cutoff-btn {
+        min-height: 26px;
+        padding: 4px 14px;
+    }
+
     .nexus-export-btn {
         display: inline-flex;
         align-items: center;
@@ -109,6 +151,10 @@
             flex: 1 1 100%;
             max-width: none;
         }
+
+        .leave-records-toolbar-main .record-period {
+            margin-left: 0;
+        }
     }
 
     @media (max-width: 700px) {
@@ -122,8 +168,21 @@
         .leave-records-filters,
         .leave-records-filters .filter-field,
         .leave-records-filters .form-control,
-        .leave-records-filters .btn {
+        .leave-records-filters .btn,
+        .leave-records-toolbar-main .record-period,
+        .leave-records-toolbar-main .record-period .filter-field,
+        .leave-records-toolbar-main .record-period .form-control,
+        .cutoff-filters {
             width: 100%;
+        }
+
+        .leave-records-toolbar-main .record-period {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .cutoff-filters .cutoff-btn {
+            flex: 1 1 0;
         }
 
         .history-status-filters {
@@ -406,16 +465,18 @@
     .record-header-filter {
         display: block;
         width: 100%;
-        min-width: 88px;
+        min-width: 0;
+        max-width: 100%;
         height: 29px;
-        padding: 4px 7px;
+        padding: 4px 6px;
         border: 1px solid #d0d7de;
         border-radius: 5px;
         background: #fff;
         color: #1f2328;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 400;
         outline: 0;
+        box-sizing: border-box;
     }
 
     .record-header-filter:focus {

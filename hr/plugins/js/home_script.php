@@ -3,12 +3,20 @@
         'use strict';
 
         const endpoint = '../process/hr/leave/laf_p.php';
+        const TABLE_COLUMNS = 12; // keep in sync with the <th> count in the table header
         let activeTab = 'PENDING';
         let allRecords = [];
         let filteredRecords = [];
         let currentPage = 1;
         let requestVersion = 0;
         let historyStatusFilter = 'ALL';
+        let cutoffFilter = 'ALL';
+
+        // Current month as YYYY-MM, using the browser's local time (not UTC)
+        const currentMonthValue = () => {
+            const now = new Date();
+            return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        };
 
         const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
             '&': '&amp;',
@@ -66,7 +74,7 @@
 
         function loadRecords() {
             const version = ++requestVersion;
-            $('#leaveRecordsBody').html('<tr><td colspan="11" class="table-state"><span class="spinner-border spinner-border-sm mr-2"></span>Loading records...</td></tr>');
+            $('#leaveRecordsBody').html(`<tr><td colspan="${TABLE_COLUMNS}" class="table-state"><span class="spinner-border spinner-border-sm mr-2"></span>Loading records...</td></tr>`);
             $('#recordResultCount').text('Loading records...');
 
             $.ajax({
@@ -88,7 +96,6 @@
                     allRecords = Array.isArray(response.data) ? response.data : [];
                     $('#pendingCount').text(response.counts?.pending ?? (activeTab === 'PENDING' ? allRecords.length : '—'));
                     $('#historyCount').text(response.counts?.history ?? (activeTab === 'HISTORY' ? allRecords.length : '—'));
-                    updateHistoryStatusCounts();
                     $('#historyStatusFilters').toggleClass('is-visible', activeTab === 'HISTORY');
                     applyFilters();
                 },
@@ -101,30 +108,24 @@
             });
         }
 
-        function showLoadError(message) {
-            $('#leaveRecordsBody').html(`<tr><td colspan="11" class="table-state table-state-error">${escapeHtml(message)}</td></tr>`);
-            $('#recordResultCount').text('Records could not be loaded');
+        function setCutoffButtons(value) {
+            $('[data-cutoff]').each(function() {
+                const isActive = String($(this).data('cutoff')) === String(value);
+                $(this).toggleClass('active', isActive).attr('aria-pressed', isActive ? 'true' : 'false');
+            });
         }
 
-        function updateHistoryStatusCounts() {
-            const counts = allRecords.reduce((result, row) => {
-                result[statusGroup(row.display_status)]++;
-                return result;
-            }, {
-                PENDING: 0,
-                APPROVED: 0,
-                REJECTED: 0
-            });
-            $('#historyAllCount').text(allRecords.length);
-            $('#historyPendingCount').text(counts.PENDING);
-            $('#historyApprovedCount').text(counts.APPROVED);
-            $('#historyRejectedCount').text(counts.REJECTED);
+        function showLoadError(message) {
+            $('#leaveRecordsBody').html(`<tr><td colspan="${TABLE_COLUMNS}" class="table-state table-state-error">${escapeHtml(message)}</td></tr>`);
+            $('#recordResultCount').text('Records could not be loaded');
         }
 
         function applyFilters() {
             const query = $('#recordSearch').val().trim().toLowerCase();
             const dateFrom = $('#recordDateFrom').val();
             const dateTo = $('#recordDateTo').val();
+            const month = $('#recordMonth').val(); // YYYY-MM
+            const cutoff = cutoffFilter === 'ALL' ? '' : cutoffFilter;
             const headerDate = $('#headerDateFiled').val();
             const employee = $('#headerEmployee').val().trim().toLowerCase();
             const department = $('#headerDepartment').val().trim().toLowerCase();
@@ -154,6 +155,14 @@
                 if (query && !searchable.includes(query)) return false;
                 if (dateFrom && (!filed || filed < dateFrom)) return false;
                 if (dateTo && (!filed || filed > dateTo)) return false;
+                if (month && (!filed || filed.substring(0, 7) !== month)) return false;
+                if (cutoff) {
+                    // Cut-off is based on the day of the month the form was filed.
+                    const day = parseInt(filed.substring(8, 10), 10);
+                    if (!filed || Number.isNaN(day)) return false;
+                    if (cutoff === '1' && day > 15) return false;
+                    if (cutoff === '2' && day < 16) return false;
+                }
                 if (headerDate && filed !== headerDate) return false;
                 if (employee && !employeeValue.includes(employee)) return false;
                 if (department && !departmentValue.includes(department)) return false;
@@ -200,6 +209,7 @@
                 ['Section', row => row.section],
                 ['Line No.', row => row.line_no],
                 ['Leave Type', row => row.leave_type],
+                ['Leave Code', row => row.leave_code],
                 ['Leave From', row => row.date_from],
                 ['Leave To', row => row.date_to],
                 ['Total Days', row => row.total_days],
@@ -317,7 +327,7 @@
             $('#recordResultCount').text(total ? `Showing ${start + 1}–${Math.min(start + pageSize, total)} of ${total} records` : 'No records found');
 
             if (!rows.length) {
-                $('#leaveRecordsBody').html(`<tr><td colspan="11" class="table-state">No ${activeTab.toLowerCase()} leave records match your filters.</td></tr>`);
+                $('#leaveRecordsBody').html(`<tr><td colspan="${TABLE_COLUMNS}" class="table-state">No ${activeTab.toLowerCase()} leave records match your filters.</td></tr>`);
             } else {
                 $('#leaveRecordsBody').html(rows.map((row, index) => `
                     <tr>
@@ -457,7 +467,12 @@
             const leave = detailSection('LEAVE INFORMATION', 'fas fa-file-alt', 'Application details and reason for leave', [{
                     label: 'Leave Type',
                     value: row.leave_type
-                }, {
+                },
+                {
+                    label: 'Leave Code',
+                    value: row.leave_code
+                },
+                {
                     label: 'Date Filed',
                     value: formatDate(row.date_created)
                 },
@@ -604,6 +619,12 @@
             $('#recordSearch').val('').trigger('input').focus();
         });
         $('.record-header-filter').on('input change', applyFilters);
+        $('#recordMonth').on('change input', applyFilters);
+        $(document).on('click', '[data-cutoff]', function() {
+            cutoffFilter = String($(this).data('cutoff'));
+            setCutoffButtons(cutoffFilter);
+            applyFilters();
+        });
         $(document).on('click', '[data-history-status]', function() {
             historyStatusFilter = String($(this).data('history-status') || 'ALL');
             $('[data-history-status]').removeClass('active');
@@ -615,6 +636,9 @@
             $('#recordSearch').val('');
             $('#clearRecordSearch').prop('hidden', true);
             $('#recordDateFrom, #recordDateTo').val('');
+            $('#recordMonth').val(currentMonthValue());
+            cutoffFilter = 'ALL';
+            setCutoffButtons('ALL');
             $('.record-header-filter').val('');
             applyFilters();
         });
@@ -630,6 +654,9 @@
             if (row) showDetails(row);
         });
 
-        $(loadRecords);
+        $(function() {
+            $('#recordMonth').val(currentMonthValue());
+            loadRecords();
+        });
     })(jQuery);
 </script>
